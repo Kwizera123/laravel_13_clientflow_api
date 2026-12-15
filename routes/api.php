@@ -6,10 +6,18 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\WorkspaceController;
+use App\Http\Controllers\Api\KnowledgeItemController;
 
 
 Route::get('/user', function (Request $request) {
     return $request->user();
+
+
+    Route::get('/workspaces/{workspace}/tickets', [TicketController::class, 'index']);
+    Route::patch('/workspaces/{workspace}/tickets/{ticket}/resolve', [TicketController::class, 'resolve']);
+
+    Route::apiResource('workspaces.knowledge-items', KnowledgeItemController::class);
+    
 })->middleware('auth:sanctum');
 
 

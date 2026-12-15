@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Jobs\TriageTicketJob;
 
 class TicketController extends Controller
 {
@@ -37,10 +38,14 @@ class TicketController extends Controller
             'status' => 'pending',
         ]);
 
+        TriageTicketJob::dispatch($ticket->id);
+
         return response()->json([
             'message' => 'Ticket received and queued for triage.',
             'data' => $ticket,
         ], 201);
+
+        
     }
 
     public function index(Request $request, Workspace $workspace): JsonResponse
@@ -63,4 +68,33 @@ class TicketController extends Controller
 
         return response()->json($tickets);
     }
+
+            public function resolve(Request $request, Workspace $workspace, Ticket $ticket): JsonResponse
+        {
+            $isMember = $workspace->users()
+                ->where('users.id', $request->user()->id)
+                ->exists();
+
+            if (! $isMember) {
+                return response()->json(['message' => 'Forbidden.'], 403);
+            }
+
+            if ($ticket->workspace_id !== $workspace->id) {
+                return response()->json(['message' => 'Ticket not found in this workspace.'], 404);
+            }
+
+            $validated = $request->validate([
+                'ai_suggested_reply' => ['nullable', 'string', 'max:10000'],
+            ]);
+
+            $ticket->update([
+                'status' => 'resolved',
+                'ai_suggested_reply' => $validated['ai_suggested_reply'] ?? $ticket->ai_suggested_reply,
+            ]);
+
+            return response()->json([
+                'message' => 'Ticket marked as resolved.',
+                'data' => $ticket->fresh(),
+            ]);
+        }
 }
